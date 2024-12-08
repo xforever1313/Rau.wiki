@@ -51,3 +51,20 @@ Once the reference is added, edit MyRauPlugin.csproj and add "<PrivateAssets>all
         <PrivateAssets>all</PrivateAssets>
     </PackageReference>
 ```
+
+### Add Project Reference
+
+If you don't like NuGet, you can instead checkout the Rau source code and add a project reference.  The recommended way to do that is to add a submodule to your plugin's git repository that checks out Rau's main repo.  From there, add a project reference with the following commands (this assumes the submodule was checked out in the same directory as the .sln file):
+
+```shell
+cd MyRauPlugin
+dotnet add project ../Rau/src/Rau.Standard/Rau.Standard.csproj
+```
+
+After, you'll want to turn "copy local" off for the Rau.Standard project reference.  This disables copying the Rau.Standard.dll to your plugin's output directory (it will already be included in the Rau installation, no need to include it with your plugin).  To do this, edit MyRauPlugin.csproj and add the "<Private>false</Private>" line as show below:
+
+```XML
+<ProjectReference Include="..\Rau\src\Rau.Standard\Rau.Standard.csproj">
+  <Private>false</Private>
+</ProjectReference>
+```
