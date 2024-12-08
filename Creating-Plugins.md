@@ -68,3 +68,117 @@ After, you'll want to turn "copy local" off for the Rau.Standard project referen
   <Private>false</Private>
 </ProjectReference>
 ```
+
+### Add a Direct Reference
+
+If Rau is already installed on your computer, you can have your plugin reference the installed Rau.Standard.dll directly.  However, this means that if you try building your project on a computer that does not have Rau installed, it will not compile.
+
+In your plugin's .csproj, add the following lines:
+
+```XML
+<ItemGroup>
+    <Reference Include="Rau.Standard">
+        <HintPath>/usr/lib/Rau/bin/Rau.Standard.dll</HintPath>
+    </Reference>
+</ItemGroup>
+```
+
+# Writing Plugin Code
+
+With your .csproj all set up, you can now start writing Rau Plugins.  To do so, your project must have at least one class that implements the [IRauPlugin](https://github.com/xforever1313/Rau/blob/main/src/Rau.Standard/IRauPlugin.cs) interface, and has the [RauPluginAttribute](https://github.com/xforever1313/Rau/blob/main/src/Rau.Standard/RauPluginAttribute.cs).
+
+You assembly can have more than one plugin inside of it if you choose, but generally speaking its recommended to have one plugin per assembly.
+
+Your assembly should have somewhere in it an assembly-level RauConfigurationNamespaceAttribute defined.  When defined, the given namespace will be included when compiling Rau's config.  This way, a user doesn't need to remember to include your plugin's namespace when writing the config file.
+
+## Implement IRauPlugin Interface
+
+Your plugin class should look something like the following.  It has the RauPlugin attribute set, and the class implements the IRauPlugin interface.
+
+```C#
+using Rau.Standard;
+using Rau.Standard.Configuration;
+
+// Assembly-level attribute can go anywhere, but its usually put in
+// the same file as the plugin implementation for convenience.
+[assembly:RauConfigurationNamespace( $"MyRauPlugin" )]
+
+namespace MyRauPlugin
+{
+    [RauPlugin( PluginId )]
+    public sealed class MyPlugin : IRauPlugin
+    {
+        // ---------------- Fields ----------------
+
+        internal const string PluginId = "C603CF33-1056-4794-BF3D-744400FBB79B";
+
+        public static readonly Guid PluginGuid = Guid.Parse( PluginId );
+
+        private IRauApi? api;
+
+        // ---------------- Constructor ----------------
+
+        public MyPlugin()
+        {
+            this.PluginVersion = GetType().Assembly.GetName().Version ?? new Version( 0, 0, 0 );
+        }
+
+        // ---------------- Properties ----------------
+
+        public string PluginName => "My Plugin";
+
+        public Version PluginVersion { get; }
+
+        Guid IRauPlugin.PluginGuid => PluginGuid;
+
+        internal IRauApi Api =>
+            this.api ?? throw new InvalidOperationException( $"Tried to grab the API before {nameof( Initialize )} was called." );
+
+        // ---------------- Methods ----------------
+        
+        // Initialize is called after the configuration file's ConfigureRauSettings method is called,
+        // but before ConfigureBot() is called.
+
+        public void Initialize( IRauApi api )
+        {
+            this.api = api;
+
+            // TODO: Implement your plugin by calling services in the IRauApi.
+        }
+
+        public void Dispose()
+        {
+            // TODO: Clean up your plugin
+
+            this.api = null;
+        }
+    }
+```
+
+## Add IRauApi Extension Methods
+
+This step is optional, but will be very useful to your users.  By adding IRauApi extension methods, users of your plugin can call helper methods in the config file so they don't need to type as much.
+
+At a minimum, you should have a helper method that gets a direct reference to your plugin.  That looks like this:
+
+```C#
+    public static class IRauApiExtensions
+    {
+        public static MyPlugin GetMyRauPlugin( this IRauApi api )
+        {
+            return api.GetPlugin<MyPlugin>( MyPlugin.PluginGuid );
+        }
+    }
+```
+
+Users can then invoke your plugin's methods in the config file using the following code in the ConfigureBot method:
+
+```C#
+api.GetMyRauPlugin().SetSomeSetting( 3 );
+```
+
+# Install
+
+Users can reference your plugin in the config file using the #plugin directive, and pass in any path to the .dll.  Therefore, you can install your plugins wherever you want, you just need to tell your users the installation path so they can reference it in their config file.
+
+As of writing, I'm not sure where the best place to install them would be.  Official plugins go inside of the "Plugins" directory of the Rau installation, but I'm unsure if sticking them in there is wise in case of re-installs or upgrades of Rau itself.
